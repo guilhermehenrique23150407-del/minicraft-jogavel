@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Downloads do MiniCraft</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      font-family: system-ui, sans-serif;
+      background: linear-gradient(160deg, #6d9f3f, #2e5c32);
+    }
+    main {
+      width: min(520px, calc(100% - 32px));
+      padding: 28px;
+      border: 2px solid #a9d66d;
+      border-radius: 16px;
+      background: rgba(22, 37, 30, .96);
+      box-shadow: 0 16px 50px rgba(0, 0, 0, .35);
+      text-align: center;
+    }
+    h1 { margin-top: 0; }
+    .download {
+      display: block;
+      margin: 22px 0;
+      padding: 16px;
+      border-radius: 10px;
+      background: #77b94f;
+      color: #10210d;
+      font-size: 18px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .download.pc { background: #d3a454; }
+    .build {
+      display: block;
+      color: #d7e7ff;
+      text-decoration: underline;
+    }
+    ol { text-align: left; line-height: 1.55; }
+    code { color: #d7e7ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>⬇️ Downloads do MiniCraft</h1>
+    <p>Escolha a versão para o seu dispositivo.</p>
+    <a class="download" href="./MiniCraft.apk" download="MiniCraft.apk">📱 Baixar para Android (APK)</a>
+    <p>Baixe e abra o APK no Android para instalar. O Android pode pedir autorização para instalar apps baixados.</p>
+    <a class="download pc" href="./minicraft-pc.zip" download="MiniCraft-PC.zip">🖥️ Baixar para PC (ZIP)</a>
+    <p>Extraia o ZIP no computador e abra <code>index.html</code> em um navegador atualizado.</p>
+    <p>O APK é para Android. No iPhone, jogue pela opção de navegador no site.</p>
+    <a class="build" href="index.html">Voltar ao MiniCraft</a>
+  </main>
+</body>
+</html>

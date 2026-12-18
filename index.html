@@ -1,0 +1,1243 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MiniCraft 0.8 — pausa e iluminação</title>
+  <style>
+    html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#0b1020; }
+    #hud {
+      position: fixed; left: 12px; top: 12px; color: #e8eefc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      font-size: 14px; line-height: 1.3;
+      background: rgba(0,0,0,.35); padding: 10px 12px; border-radius: 10px;
+      user-select: none;
+    }
+    #hud b { color: #fff; }
+    #survivalStats{margin-top:7px;font-size:17px;letter-spacing:2px;color:#ff6b6b;text-shadow:1px 1px #222}
+    #mobNotice{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:7px 12px;background:#222b;color:#fff;border:1px solid #778;z-index:8;font: bold 13px system-ui;border-radius:5px;display:none}
+    #hint {
+      position: fixed; right: 12px; bottom: 12px; color: #dbe7ff;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      font-size: 13px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(0,0,0,.35); user-select: none;
+      max-width: 320px;
+    }
+    canvas { display:block; touch-action:none; }
+    canvas.drag-looking { cursor: none !important; }
+    #hotbar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); display:flex; gap:4px; z-index:6; }
+    .slot { width:48px; height:48px; border:3px solid #555; background:rgba(25,25,25,.78); color:white; display:grid; place-items:center; font:bold 11px system-ui; text-shadow:1px 1px #000; }
+    .slot.selected { border-color:#fff; background:rgba(120,120,120,.65); transform:translateY(-4px); }
+    .slot small { font-size:10px; }
+    #inventoryPanel { position:fixed; z-index:30; left:50%; top:50%; transform:translate(-50%,-50%); width:min(520px,calc(100vw - 28px)); max-height:80vh; overflow:auto; padding:18px; box-sizing:border-box; color:#fff; background:rgba(24,31,37,.97); border:3px solid #78866a; box-shadow:0 8px 0 #111; font:14px system-ui; }
+    #inventoryPanel[hidden]{display:none!important} #inventoryPanel h2{margin:0 0 10px} .inv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 16px}.inv-item{background:#303b42;padding:8px;border:1px solid #66737a}.craft-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#303b42;padding:8px;margin:6px 0}.craft-row button{padding:8px;background:#679c43;color:white;border:2px solid #26351e;font-weight:bold}
+    body.pointer-locked, body.pointer-locked * { cursor: none !important; }
+
+    #startMenu {
+      position: fixed; inset: 0; z-index: 20; display: flex;
+      align-items: center; justify-content: center; flex-direction: column;
+      gap: 16px; color: white; text-align: center;
+      font-family: system-ui, Arial, sans-serif;
+      background: linear-gradient(rgba(10,18,28,.48), rgba(5,10,18,.82));
+      text-shadow: 2px 3px 0 #26321f;
+    }
+    #startMenu h1 {
+      margin: 0; font-size: clamp(42px, 8vw, 86px); letter-spacing: 3px;
+      color: #f4f4e8; text-transform: uppercase;
+    }
+    #startMenu p { margin: 0 16px 10px; font-size: 15px; }
+    #startButton {
+      border: 3px solid #26351e; border-radius: 4px; padding: 13px 42px;
+      color: white; font-size: 20px; font-weight: 800; cursor: pointer;
+      background: linear-gradient(#79bd43, #477d28);
+      box-shadow: 0 5px 0 #26351e; text-shadow: 1px 2px #26351e;
+    }
+    #startButton:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    #startButton:active { transform: translateY(3px); box-shadow: 0 2px 0 #26351e; }
+    .menu-panel[hidden] { display:none !important; }
+    .menu-panel { width:min(440px, calc(100vw - 36px)); padding:24px; box-sizing:border-box; background:rgba(20,28,35,.94); border:3px solid #526447; box-shadow:0 8px 0 rgba(0,0,0,.35); display:flex; flex-direction:column; gap:11px; text-shadow:none; }
+    .menu-panel h2 { margin:0 0 6px; font-size:26px; }
+    .menu-panel p { margin:0 0 8px; line-height:1.4; }
+    .menu-btn { border:2px solid #26351e; border-radius:3px; padding:11px 14px; color:white; background:linear-gradient(#679c43,#416b2b); font-size:16px; font-weight:750; cursor:pointer; text-align:center; }
+    .menu-btn.secondary { background:linear-gradient(#687786,#3b4854); border-color:#26323b; }
+    .menu-btn:hover { filter:brightness(1.18); }
+    .menu-panel input, .menu-panel select { width:100%; box-sizing:border-box; padding:10px; font-size:16px; }
+    #startMenu {
+      align-items:flex-start; justify-content:flex-start; padding:18px 14px; box-sizing:border-box;
+      gap:22px; background:#17191f; text-align:left; text-shadow:none;
+    }
+    #startMenu .progress-label { display:flex; align-items:center; gap:8px; color:#d5d7dc; font-size:13px; }
+    #startMenu .release-card {
+      width:min(550px, 100%); padding:16px; gap:12px; border:0; border-radius:22px;
+      background:linear-gradient(145deg,#343740,#292c34); box-shadow:none; color:#f5f5f7;
+    }
+    #startMenu .release-header { display:flex; align-items:center; gap:12px; }
+    #startMenu .release-icon {
+      width:60px; height:60px; flex:none; display:grid; place-items:center; border-radius:14px;
+      background:linear-gradient(145deg,#82bd46,#563d9b); font-size:32px;
+    }
+    #startMenu .release-meta { min-width:0; flex:1; }
+    #startMenu .release-meta h1 { margin:0; color:#fff; font-size:19px; letter-spacing:0; text-transform:none; }
+    #startMenu .release-meta p { margin:4px 0 0; color:#b8bbc4; font-size:12px; }
+    #startMenu .release-status { color:#b2ef36; }
+    #startMenu .release-flag { color:#c6c8cf; font-size:20px; }
+    #startMenu .release-card .release-desc { margin:0; font-size:14px; line-height:1.5; }
+    #startMenu .release-card .release-note { margin:0; color:#c6c8cf; font-size:12px; line-height:1.5; }
+    #startMenu .release-actions { display:flex; gap:9px; margin-top:4px; }
+    #startMenu .release-actions > * { flex:1; }
+    #startMenu .release-card .menu-btn { min-height:44px; border:0; border-radius:10px; font-size:13px; }
+    #startMenu .release-card .release-play { background:#806b3e; }
+    #startMenu .release-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#aeb1ba; font-size:11px; }
+    #startMenu .release-footer-links { display:flex; flex-wrap:wrap; gap:12px; }
+    #startMenu .release-footer a { color:#c6c8cf; text-decoration:none; white-space:nowrap; }
+    #startMenu .release-platforms { display:flex; gap:8px; }
+    #startMenu .release-platforms .menu-btn { padding:8px 12px; }
+    @media (max-width:480px) {
+      #startMenu { padding:14px 12px; }
+      #startMenu .release-card { padding:14px; }
+      #startMenu .release-actions { flex-direction:column; }
+    }
+    .world-list { display:flex; flex-direction:column; gap:7px; max-height:180px; overflow:auto; }
+    .world-entry { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px; background:#29343c; border:1px solid #64717a; }
+    .world-entry button { padding:7px 10px; }
+    #pauseLabel {
+      display: none; position: fixed; inset: 0; z-index: 10; pointer-events: none;
+      align-items: center; justify-content: center; color: white;
+      font: bold 24px system-ui; text-shadow: 2px 2px #111;
+      background: rgba(0,0,0,.35); pointer-events: none;
+    }
+
+    /* Mira fixa no centro da tela */
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 5;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: #fff;
+      box-shadow: 1px 1px 0 #222, -1px -1px 0 #222;
+    }
+    #crosshair::before {
+      width: 14px;
+      height: 2px;
+      left: 2px;
+      top: 8px;
+    }
+    #crosshair::after {
+      width: 2px;
+      height: 14px;
+      left: 8px;
+      top: 2px;
+    }
+
+    /* Mão em estilo blocado, no canto inferior direito */
+    #hand {
+      position: fixed;
+      right: 7%;
+      bottom: -28px;
+      width: 92px;
+      height: 150px;
+      pointer-events: none;
+      z-index: 4;
+      transform: rotate(-12deg);
+      transform-origin: bottom center;
+      filter: drop-shadow(5px 5px 0 rgba(0,0,0,.25));
+    }
+    #hand .arm {
+      position: absolute;
+      right: 12px;
+      bottom: 0;
+      width: 54px;
+      height: 112px;
+      background: linear-gradient(90deg, #b97845 0 24%, #d99a62 24% 78%, #a9653d 78%);
+      border: 3px solid #75452f;
+      box-sizing: border-box;
+    }
+    #hand .sleeve {
+      position: absolute;
+      right: 7px;
+      bottom: 72px;
+      width: 64px;
+      height: 48px;
+      background: linear-gradient(90deg, #315da8 0 25%, #477ed0 25% 75%, #24477f 75%);
+      border: 3px solid #182f57;
+      box-sizing: border-box;
+    }
+  
+    #pauseMenu{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:#0009;font:16px system-ui;color:#fff}
+    #pauseMenu .pause-card{width:min(420px,calc(100vw - 32px));padding:22px;background:#1b2830;border:3px solid #81966e;box-shadow:0 8px #111;display:flex;flex-direction:column;gap:10px;text-align:center}
+    #pauseMenu h2{margin:0 0 8px;font-size:30px}
+    #pauseMenu p{margin:0 0 8px;color:#d5e3d0}
+    #houseLightStatus{font-size:13px;color:#ffe99a}
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div><b>Controles</b> <span style="font-size:10px;color:#b8d6ff">MiniCraft 0.4 · atualização inspirada em Minecraft 26.4.1/26.71</span></div>
+    <div>W A S D: andar</div>
+    <div>Mouse: olhar</div>
+    <div>Espaço: pular (simples)</div>
+    <div>LMB: quebrar bloco</div>
+    <div>RMB: colocar bloco</div><div>R: chuva · G: domar dragão (comida) · O: chuva de meteoros · C: construir castelo · H: portal · X: acampamento abandonado · Z: álamos · R: clima · 1–0: blocos · K: salvar</div>
+    <div id="survivalStats">❤️❤️❤️❤️❤️　🍗🍗🍗🍗🍗</div><div id="worldClock" style="margin-top:5px">☀️ Dia · Clima limpo</div>
+  </div>
+  <div id="mobNotice"></div>
+  <div id="hint">Clique em JOGAR. WASD: andar · Mouse: olhar · Espaço: pular · E: inventário · M: mapa · B: mochila · J: conquistas · P: plantar · F: fogueira · T: descansar · V: comércio · R: chuva · G: domar dragão · O: meteoros · C: castelo · H: portal · X: acampamento · Z: árvore álamo</div>
+  <div id="hotbar"><div class="slot selected" data-type="grass">1<br>🌱<small>Grama <b id="count-grass">0</b></small></div><div class="slot" data-type="dirt">2<br>🟫<small>Terra <b id="count-dirt">0</b></small></div><div class="slot" data-type="stone">3<br>⬜<small>Pedra <b id="count-stone">0</b></small></div><div class="slot" data-type="wood">4<br>🪵<small>Madeira <b id="count-wood">0</b></small></div><div class="slot" data-type="leaves">5<br>🌿<small>Folhas <b id="count-leaves">0</b></small></div><div class="slot" data-tool="pickaxe">6<br>⛏️<small>Picareta</small></div><div class="slot" data-tool="axe">7<br>🪓<small>Machado</small></div><div class="slot" data-tool="shovel">8<br>🪏<small>Pá</small></div><div class="slot" data-type="sand">9<br>🟨<small>Areia <b id="count-sand">0</b></small></div><div class="slot" data-type="snow">0<br>❄️<small>Neve <b id="count-snow">0</b></small></div></div>
+  <div id="inventoryPanel" hidden><h2>Inventário e fabricação</h2><p>Quebre blocos para coletar materiais. Transforme madeira em tábuas e gravetos para fabricar ferramentas.</p><div class="inv-grid" id="inventoryItems"></div><h3>Fabricação</h3><div id="craftList"></div><button class="menu-btn secondary" id="closeInventory">FECHAR (E)</button></div>
+  <div id="lifeTools" style="position:fixed;right:12px;top:12px;z-index:7;display:flex;gap:6px;flex-wrap:wrap;max-width:260px;justify-content:flex-end;font:12px system-ui">
+    <button id="mapToggle" class="menu-btn">MAPA (M)</button><button id="backpackToggle" class="menu-btn">MOCHILA (B)</button><button id="achievementsToggle" class="menu-btn">CONQUISTAS (J)</button><button id="ideasToggle" class="menu-btn">📚 IDEIAS (I)</button>
+  </div>
+  <div id="featurePanel" hidden style="position:fixed;z-index:25;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,90vw);padding:16px;background:#1d2a24;color:white;border:3px solid #91a77c;font:14px system-ui;max-height:75vh;overflow:auto"><h2 id="featureTitle">MiniCraft</h2><div id="featureBody"></div><button id="featureClose" class="menu-btn secondary">FECHAR</button></div>
+  <div id="pauseLabel">PAUSADO</div>
+  <div id="pauseMenu" role="dialog" aria-modal="true" aria-label="Menu de pausa">
+    <div class="pause-card"><h2>⏸ Jogo pausado</h2><p>Seu mundo é salvo separadamente.</p>
+      <button class="menu-btn" id="resumeGame">CONTINUAR</button>
+      <button class="menu-btn secondary" id="pauseSave">SALVAR MUNDO</button>
+      <button class="menu-btn secondary" id="houseLightToggle">⚡ LIGAR LUZES DA CASA</button>
+      <div id="houseLightStatus">Luzes da casa: desligadas</div>
+      <button class="menu-btn secondary" id="pauseToWorlds">SAIR PARA MENU DE MUNDOS</button>
+    </div>
+  </div>
+  <div id="startMenu">
+    <div class="progress-label">☰ <span>Ver progresso</span>⌄</div>
+    <div class="menu-panel release-card" id="platformPanel">
+      <div class="release-header">
+        <div class="release-icon" aria-hidden="true">⛏️</div>
+        <div class="release-meta">
+          <h1>MiniCraft · v0.4</h1>
+          <p><span class="release-status">●</span> Disponível · Jogo no navegador</p>
+        </div>
+        <span class="release-flag" aria-hidden="true">⚐</span>
+      </div>
+      <p class="release-desc">Um mundo de blocos para explorar e construir. A versão atual está pronta para jogar.</p>
+      <p class="release-note">Jogue nesta página ou baixe a versão para Android e PC.</p>
+      <div class="release-actions">
+        <button class="menu-btn release-play" id="chooseBrowser">▷ Jogar MiniCraft</button>
+        <button class="menu-btn secondary" id="shareMiniCraft">⇧ Compartilhar</button>
+      </div>
+      <div class="release-platforms">
+        <button class="menu-btn secondary" id="chooseMobile">📱 Celular</button>
+        <button class="menu-btn secondary" id="choosePC">🖥️ PC</button>
+        <a class="menu-btn" href="./MiniCraft.apk" download="MiniCraft.apk" style="text-decoration:none">⬇️ APK</a>
+        <a class="menu-btn" href="./minicraft-pc.zip" download="MiniCraft-PC.zip" style="text-decoration:none">⬇️ PC</a>
+      </div>
+      <div class="release-footer">
+        <span>MiniCraft · versão 0.4</span>
+        <div class="release-footer-links">
+          <a href="./download.html">Downloads ›</a>
+          <a href="https://play.kyroplay.ai/g/p-a1082b6370e1855e96f776890f57c9af?ref=5Q7NBUTS" target="_blank" rel="noopener noreferrer">Abrir Kyroplay ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="menu-panel" id="homePanel" hidden>
+      <button class="menu-btn" id="openWorlds">JOGAR</button>
+      <button class="menu-btn secondary" id="openSettings">CONFIGURAÇÕES</button>
+      <p>WASD para andar · Mouse para olhar · Espaço para pular</p>
+    </div>
+    <div class="menu-panel" id="worldPanel" hidden>
+      <h2>Escolher mundo</h2>
+      <div class="world-list" id="worldList"></div>
+      <button class="menu-btn" id="newWorldButton">CRIAR MUNDO NOVO</button>
+      <button class="menu-btn secondary" id="worldBack">VOLTAR</button>
+    </div>
+    <div class="menu-panel" id="createPanel" hidden>
+      <h2>Criar mundo</h2>
+      <label>Nome do mundo<input id="worldName" maxlength="24" value="Meu mundo"></label>
+      <label>Modo de jogo<select id="gameMode"><option value="survival">Sobrevivência</option><option value="creative">Criativo</option></select></label>
+      <button class="menu-btn" id="createWorldConfirm">CRIAR E JOGAR</button>
+      <button class="menu-btn secondary" id="createBack">VOLTAR</button>
+    </div>
+    <div class="menu-panel" id="settingsPanel" hidden>
+      <h2>Configurações</h2>
+      <label>Sensibilidade do mouse <span id="sensValue">0.25</span><input id="mouseSensitivity" type="range" min="0.001" max="0.006" step="0.0005" value="0.0025"></label>
+      <label>Campo de visão <span id="fovValue">75</span><input id="fovRange" type="range" min="55" max="100" value="75"></label>
+      <button class="menu-btn secondary" id="settingsBack">VOLTAR</button>
+    </div>
+  </div>
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="hand" aria-hidden="true">
+    <div class="arm"></div>
+    <div class="sleeve"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+    // ---------------------------
+    // Config
+    // ---------------------------
+    const WORLD_SIZE = 64;      // largura/altura em blocos (para demo)
+    const BLOCK = 1;            // tamanho do bloco
+    const PLAYER_HEIGHT = 1.7;
+    const PLAYER_RADIUS = 0.25;
+    const GRAVITY = 18;
+    const MOVE_SPEED = 6.5;
+    const JUMP_VELOCITY = 7.5;
+
+    const CAMERA_FOV = 75;
+    const RAY_DIST = 6;
+    let mouseSensitivity = 0.0025;
+    let currentMode = "survival";
+    let currentWorldId = null;
+    const inventory = {grass:0,dirt:0,stone:0,wood:0,leaves:0,sand:0,snow:0,planks:0,sticks:0,pickaxe:0,axe:0,shovel:0,seeds:5,food:0};
+    let selectedTool = null;
+    let health=20, hunger=20, hungerClock=0, mobAttackClock=0;
+    const mobs=[];
+    const mobNotice=document.getElementById("mobNotice");
+    const recipes = [
+      {id:'planks',name:'4 tábuas',cost:{wood:1},gain:{planks:4}},
+      {id:'sticks',name:'4 gravetos',cost:{planks:2},gain:{sticks:4}},
+      {id:'pickaxe',name:'Picareta de madeira',cost:{planks:3,sticks:2},gain:{pickaxe:1}},
+      {id:'axe',name:'Machado de madeira',cost:{planks:3,sticks:2},gain:{axe:1}},
+      {id:'shovel',name:'Pá de madeira',cost:{planks:1,sticks:2},gain:{shovel:1}}
+    ];
+
+    // ---------------------------
+    // Cena
+    // ---------------------------
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x0b1020, 20, 90);
+
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth/window.innerHeight, 0.1, 200);
+    camera.position.set(0, 6, 12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias:true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    // Luz
+    scene.add(new THREE.HemisphereLight(0x9ed6ff, 0x1b2a3a, 0.9));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.35);
+    dir.position.set(30, 55, -20);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.left = -45;
+    dir.shadow.camera.right = 45;
+    dir.shadow.camera.top = 45;
+    dir.shadow.camera.bottom = -45;
+    scene.add(dir);
+
+    // Ciclo de dia/noite e chuva simples (efeitos locais do mundo).
+    let worldTime = 0;
+    let raining = false;
+    let snowing = false;
+    const rainCount = 420;
+    const rainPositions = new Float32Array(rainCount * 3);
+    for(let i=0;i<rainCount;i++){
+      rainPositions[i*3]=(Math.random()-.5)*48;
+      rainPositions[i*3+1]=Math.random()*24;
+      rainPositions[i*3+2]=(Math.random()-.5)*48;
+    }
+    const rainGeometry = new THREE.BufferGeometry();
+    rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+    const rain = new THREE.Points(rainGeometry,new THREE.PointsMaterial({color:0xb9d9ff,size:.075,transparent:true,opacity:.8}));
+    rain.visible=false; scene.add(rain);
+    const snowCount=360;
+    const snowPositions=new Float32Array(snowCount*3);
+    for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*48;snowPositions[i*3+1]=Math.random()*24;snowPositions[i*3+2]=(Math.random()-.5)*48;}
+    const snowGeometry=new THREE.BufferGeometry();snowGeometry.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
+    const snowParticles=new THREE.Points(snowGeometry,new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:.9}));snowParticles.visible=false;scene.add(snowParticles);
+    function cycleWeather(){if(!raining&&!snowing){raining=true;snowing=false;rain.visible=true;snowParticles.visible=false;hint.textContent='🌧️ Começou a chover.';}else if(raining){raining=false;snowing=true;rain.visible=false;snowParticles.visible=true;hint.textContent='❄️ Começou a nevar!';}else{raining=false;snowing=false;rain.visible=false;snowParticles.visible=false;hint.textContent='☀️ O clima ficou limpo.';}}
+    function updateWorldEnvironment(dt){
+      worldTime=(worldTime+dt/180)%1;
+      const daylight=Math.max(.12,Math.sin(worldTime*Math.PI*2-Math.PI/2)*.5+.5);
+      dir.intensity=.18+daylight*1.35;
+      scene.fog.color.setHSL(.60,.32,.055+daylight*.12);
+      renderer.setClearColor(scene.fog.color);
+      document.getElementById('worldClock').textContent=(daylight>.35?'☀️ Dia':'🌙 Noite')+' · '+(raining?'🌧️ Chovendo':snowing?'❄️ Nevando':'Clima limpo');
+      if(raining){
+        const a=rain.geometry.attributes.position;
+        for(let i=0;i<rainCount;i++){
+          a.array[i*3+1]-=dt*15;
+          if(a.array[i*3+1]<0){a.array[i*3]=(Math.random()-.5)*48;a.array[i*3+1]=18+Math.random()*8;a.array[i*3+2]=(Math.random()-.5)*48;}
+        }
+        a.needsUpdate=true;
+        rain.position.set(player.pos.x,0,player.pos.z);
+      }
+      if(snowing){
+        const a=snowParticles.geometry.attributes.position;
+        for(let i=0;i<snowCount;i++){
+          a.array[i*3+1]-=dt*(2.2+((i%7)*.18));
+          a.array[i*3]+=Math.sin(worldTime*30+i)*dt*.22;
+          if(a.array[i*3+1]<0){a.array[i*3]=(Math.random()-.5)*48;a.array[i*3+1]=18+Math.random()*8;a.array[i*3+2]=(Math.random()-.5)*48;}
+        }
+        a.needsUpdate=true;snowParticles.position.set(player.pos.x,0,player.pos.z);
+      }
+    }
+
+    // ---------------------------
+    // Blocos (voxels simples)
+    // ---------------------------
+    // Vamos armazenar blocos em um Map: "x,y,z" => mesh
+    const blocks = new Map();
+    // Plantações: cada safra amadurece com o tempo e cresce mais rápido na chuva.
+    const cropPlants = new Map();
+
+    function keyOf(x,y,z){ return `${x},${y},${z}`; }
+
+    function getBlock(x,y,z){
+      return blocks.get(keyOf(x,y,z)) || null;
+    }
+
+    function setBlock(x,y,z, mesh){
+      const k = keyOf(x,y,z);
+      if(mesh) blocks.set(k, mesh);
+      else blocks.delete(k);
+    }
+
+    // Geometria compartilhada (cada tipo pode usar material diferente)
+    const geo = new THREE.BoxGeometry(BLOCK, BLOCK, BLOCK);
+    function pixelTexture(base, dark, light, seed=1) {
+      const c=document.createElement("canvas"); c.width=c.height=16; const ctx=c.getContext("2d");
+      ctx.fillStyle=base; ctx.fillRect(0,0,16,16); let n=seed>>>0;
+      const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
+      for(let i=0;i<95;i++){ctx.fillStyle=rand()>.52?light:dark;ctx.fillRect(Math.floor(rand()*16),Math.floor(rand()*16),1+Math.floor(rand()*2),1+Math.floor(rand()*2));}
+      const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;return t;
+    }
+    const mats = {
+      grass:new THREE.MeshStandardMaterial({map:pixelTexture("#55a83b","#34752b","#82c94d",2),roughness:1}),
+      dirt:new THREE.MeshStandardMaterial({map:pixelTexture("#87502c","#60371f","#a96b3b",3),roughness:1}),
+      stone:new THREE.MeshStandardMaterial({map:pixelTexture("#9299a3","#686e78","#c0c5cc",4),roughness:.95}),
+      wood:new THREE.MeshStandardMaterial({map:pixelTexture("#98602f","#603b20","#c18a4e",5),roughness:1}),
+      leaves:new THREE.MeshStandardMaterial({map:pixelTexture("#347b35","#205326","#64a847",6),roughness:1}),
+      sand:new THREE.MeshStandardMaterial({map:pixelTexture("#d9c27a","#b69a55","#f0dda0",7),roughness:1}),
+      snow:new THREE.MeshStandardMaterial({map:pixelTexture("#e8f2f5","#b9cbd2","#ffffff",8),roughness:1}),
+      crop:new THREE.MeshStandardMaterial({color:0x75b843}),
+      campfire:new THREE.MeshStandardMaterial({color:0xff8a24,emissive:0xff4a00,emissiveIntensity:1.2}),
+      bed:new THREE.MeshStandardMaterial({color:0xb84b4b}),
+      glass:new THREE.MeshStandardMaterial({color:0x9bdde8,transparent:true,opacity:.38}),
+      brick:new THREE.MeshStandardMaterial({color:0x9a5948}),
+      straw:new THREE.MeshStandardMaterial({color:0xc9a84e}),
+      cushion:new THREE.MeshStandardMaterial({color:0x4c82b8})
+    };
+    let selectedBlock="grass";
+    function updateInventoryUI(){
+      for(const type of ['grass','dirt','stone','wood','leaves','sand','snow']){const el=document.getElementById('count-'+type);if(el)el.textContent=currentMode==='creative'?'∞':inventory[type];}
+      const names={grass:'Grama',dirt:'Terra',stone:'Pedra',wood:'Madeira',leaves:'Folhas',sand:'Areia',snow:'Neve',planks:'Tábuas',sticks:'Gravetos',pickaxe:'Picaretas',axe:'Machados',shovel:'Pás'};
+      document.getElementById('inventoryItems').innerHTML=Object.entries(names).map(([k,n])=>`<div class="inv-item">${n}: <b>${inventory[k]||0}</b></div>`).join('');
+      document.getElementById('craftList').innerHTML=recipes.map(r=>`<div class="craft-row"><span>${r.name}<br><small>Precisa: ${Object.entries(r.cost).map(([k,v])=>v+' '+names[k]).join(' + ')}</small></span><button data-recipe="${r.id}">FABRICAR</button></div>`).join('');
+      document.querySelectorAll('[data-recipe]').forEach(b=>b.addEventListener('click',()=>craftItem(b.dataset.recipe)));
+    }
+    function addItem(type,n=1){if(currentMode==='creative')return;inventory[type]=(inventory[type]||0)+n;updateInventoryUI();}
+    function canPay(cost){return Object.entries(cost).every(([k,v])=>(inventory[k]||0)>=v);}
+    function craftItem(id){const r=recipes.find(x=>x.id===id);if(!r||!canPay(r.cost)){hint.textContent='Faltam materiais para fabricar isso.';return;}for(const [k,v] of Object.entries(r.cost))inventory[k]-=v;for(const [k,v] of Object.entries(r.gain))inventory[k]=(inventory[k]||0)+v;updateInventoryUI();hint.textContent='Item fabricado!';}
+    function selectSlot(slot){document.querySelectorAll('#hotbar .slot').forEach(x=>x.classList.toggle('selected',x===slot));selectedTool=slot.dataset.tool||null;if(slot.dataset.type)selectedBlock=slot.dataset.type;}
+    document.querySelectorAll('#hotbar .slot').forEach(slot=>slot.addEventListener('click',()=>selectSlot(slot)));
+    window.addEventListener('keydown',e=>{if(e.key>='1'&&e.key<='9')document.querySelectorAll('#hotbar .slot')[Number(e.key)-1]?.click();if(e.key==='0')document.querySelectorAll('#hotbar .slot')[9]?.click();});
+    const inventoryPanel=document.getElementById('inventoryPanel');
+    document.getElementById('closeInventory').addEventListener('click',()=>inventoryPanel.hidden=true);
+    window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&gameStarted){inventoryPanel.hidden=!inventoryPanel.hidden;if(!inventoryPanel.hidden){updateInventoryUI();if(document.pointerLockElement)document.exitPointerLock();}e.preventDefault();}});
+
+    function addBlock(x,y,z, type="dirt"){
+      if(getBlock(x,y,z)) return;
+
+      const mesh = new THREE.Mesh(geo, mats[type]);
+      mesh.position.set(x + BLOCK/2, y + BLOCK/2, z + BLOCK/2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      setBlock(x,y,z, mesh);
+      if(type==='crop'){
+        mesh.scale.y=.18; mesh.position.y=y+.09;
+        cropPlants.set(keyOf(x,y,z),{x,y,z,age:0,mature:false,mesh});
+      }
+    }
+
+    function updateCrops(dt){
+      for(const [key,crop] of cropPlants){
+        if(!getBlock(crop.x,crop.y,crop.z)){cropPlants.delete(key);continue;}
+        if(crop.mature) continue;
+        crop.age+=dt*(raining?2:1);
+        const progress=Math.min(1,crop.age/30);
+        const height=.18+progress*.82;
+        crop.mesh.scale.y=height;
+        crop.mesh.position.y=crop.y+height/2;
+        if(progress>=1){crop.mature=true;crop.mesh.material=mats.crop;crop.mesh.material.color.setHex(0xe3c34a);}
+      }
+    }
+
+    const fallingBlocks = [];
+
+    function removeBlock(x,y,z){
+      const mesh = getBlock(x,y,z);
+      if(!mesh) return;
+      const blockType=Object.keys(mats).find(t=>mats[t]===mesh.material)||"dirt";
+      const crop=cropPlants.get(keyOf(x,y,z));
+      if(crop){
+        cropPlants.delete(keyOf(x,y,z));
+        if(currentMode==='survival'&&crop.mature){inventory.food=(inventory.food||0)+2;inventory.seeds=(inventory.seeds||0)+2;hint.textContent='🌾 Colheita pronta! +2 alimentos e +2 sementes.';updateInventoryUI();}
+        else if(currentMode==='survival'){inventory.seeds=(inventory.seeds||0)+1;hint.textContent='Plantação retirada antes de amadurecer: +1 semente.';updateInventoryUI();}
+      } else if(!(blockType==='stone' && currentMode==='survival' && !inventory.pickaxe)) addItem(blockType,1);
+      setBlock(x,y,z, null);
+
+      // O bloco quebrado vira um cubo físico independente.
+      const drop = new THREE.Mesh(geo, mesh.material);
+      drop.position.copy(mesh.position);
+      drop.castShadow = true;
+      drop.receiveShadow = true;
+      scene.add(drop);
+      fallingBlocks.push({
+        mesh: drop,
+        velocity: new THREE.Vector3((Math.random()-.5)*2, 2.2, (Math.random()-.5)*2),
+        bounced: false,
+        age: 0,
+        rest: 0
+      });
+      scene.remove(mesh);
+      if(gameStarted) saveWorld();
+    }
+
+    function updateFallingBlocks(dt){
+      for(let i = fallingBlocks.length - 1; i >= 0; i--){
+        const item = fallingBlocks[i];
+        item.age += dt;
+
+        if(item.rest > 0){
+          item.rest -= dt;
+          if(item.rest <= 0){
+            scene.remove(item.mesh);
+            fallingBlocks.splice(i, 1);
+          }
+          continue;
+        }
+
+        item.velocity.y -= 18 * dt;
+        item.mesh.position.addScaledVector(item.velocity, dt);
+
+        const bx = Math.floor(item.mesh.position.x);
+        const bz = Math.floor(item.mesh.position.z);
+        const belowY = Math.floor(item.mesh.position.y - 0.51);
+        let floorTop = 0;
+        for(let ox = -1; ox <= 1; ox++){
+          for(let oz = -1; oz <= 1; oz++){
+            for(let yy = belowY - 1; yy <= belowY + 1; yy++){
+              if(getBlock(bx + ox, yy, bz + oz)){
+                floorTop = Math.max(floorTop, yy + 1);
+              }
+            }
+          }
+        }
+
+        if(item.mesh.position.y <= floorTop + 0.5){
+          item.mesh.position.y = floorTop + 0.5;
+          if(!item.bounced && Math.abs(item.velocity.y) > 1.0){
+            item.velocity.y = Math.abs(item.velocity.y) * 0.28;
+            item.velocity.x *= 0.35;
+            item.velocity.z *= 0.35;
+            item.bounced = true;
+          } else {
+            item.velocity.set(0,0,0);
+            item.rest = 0.65;
+          }
+        }
+
+        if(item.age > 8){
+          scene.remove(item.mesh);
+          fallingBlocks.splice(i, 1);
+        }
+      }
+    }
+
+    // Criaturas simples: animais tranquilos e zumbis hostis.
+    const mobMaterials={sheep:new THREE.MeshStandardMaterial({color:0xe8e5dc}),pig:new THREE.MeshStandardMaterial({color:0xe58c9a}),zombie:new THREE.MeshStandardMaterial({color:0x4b9b55}),dark:new THREE.MeshStandardMaterial({color:0x263b2d}),dragon:new THREE.MeshStandardMaterial({color:0xb83d32,roughness:.85}),robot:new THREE.MeshStandardMaterial({color:0x8fa8b8,metalness:.65,roughness:.35})};
+    function spawnMob(kind,x,z,y){
+      const group=new THREE.Group(); const body=new THREE.Mesh(new THREE.BoxGeometry(.8,.65,1.05),mobMaterials[kind]); body.position.y=.65; group.add(body);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(.48,.48,.48),kind==='zombie'?mobMaterials.dark:mobMaterials[kind]);head.position.set(0,1.18,.42);group.add(head);
+      const legs=[];
+      for(const lx of [-.25,.25])for(const lz of [-.32,.32]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.18,.45,.18),kind==='zombie'?mobMaterials.dark:mobMaterials[kind]);leg.position.set(lx,.22,lz);group.add(leg);legs.push(leg);}
+      if(kind==='dragon'){const wingMat=mobMaterials.dragon;for(const side of [-1,1]){const wing=new THREE.Mesh(new THREE.BoxGeometry(.95,.08,.62),wingMat);wing.position.set(side*.72,.95,-.12);wing.rotation.z=side*.25;group.add(wing);}const tail=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,.85),wingMat);tail.position.set(0,.55,-.88);group.add(tail);}
+      if(kind==='robot'){const eyeMat=new THREE.MeshStandardMaterial({color:0x55eaff,emissive:0x1688aa,emissiveIntensity:1.4});for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.04),eyeMat);eye.position.set(side*.13,1.22,.67);group.add(eye);}}
+      group.position.set(x,y,z);group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.mobRoot=group;}});scene.add(group);
+      mobs.push({kind,group,legs,hp:kind==='zombie'?5:kind==='dragon'?12:kind==='robot'?8:3,dir:Math.random()*Math.PI*2,turn:1+Math.random()*3,attack:0,tamed:false,walkPhase:Math.random()*Math.PI*2,baby:false,age:0});
+    }
+    function spawnCreatures(){
+      // Criaturas nascem apoiadas no bloco mais alto do terreno, nunca no ar.
+      for(let i=0;i<9;i++){
+        const x=Math.floor(Math.random()*48-24),z=Math.floor(Math.random()*48-24);
+        if(Math.abs(x)<7&&Math.abs(z)<7)continue;
+        spawnMob(['sheep','pig'][i%2],x,z,groundY(x,z));
+      }
+      for(let i=0;i<4;i++){
+        const x=Math.floor(Math.random()*48-24),z=Math.floor(Math.random()*48-24);
+        if(Math.abs(x)<8&&Math.abs(z)<8)continue;
+        spawnMob('zombie',x,z,groundY(x,z));
+      }
+      spawnMob('dragon',18,-15,groundY(18,-15));
+      spawnMob('robot',-15,16,groundY(-15,16));
+    }
+    function updateStats(){const hearts=Math.ceil(health/2),foods=Math.ceil(hunger/2);document.getElementById('survivalStats').textContent='❤️'.repeat(hearts)+'🖤'.repeat(10-hearts)+'　🍗'.repeat(foods)+'▫️'.repeat(10-foods);}
+    function damagePlayer(n){if(currentMode!=='survival')return;health=Math.max(0,health-n);updateStats();if(health<=0){health=20;hunger=Math.max(8,hunger);player.pos.set(0,12,0);player.vel.set(0,0,0);mobNotice.textContent='Você renasceu!';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',1800);}}
+    function updateCreatures(dt){
+      if(!gameStarted)return;
+      for(const m of mobs){
+        if(m.baby){m.age+=dt;if(m.age>90){m.baby=false;m.group.scale.set(1,1,1);mobNotice.textContent='Um filhote cresceu!';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',1200);}}
+        m.turn-=dt;
+        if(m.turn<=0){m.dir+=(Math.random()-.5)*2.4;m.turn=1+Math.random()*3;}
+        const dx=player.pos.x-m.group.position.x;
+        const dz=player.pos.z-m.group.position.z;
+        const dist=Math.hypot(dx,dz);
+        if(m.kind==='zombie'&&dist<10){
+          m.dir=Math.atan2(dx,dz);
+          m.group.position.x+=Math.sin(m.dir)*dt*1.25;
+          m.group.position.z+=Math.cos(m.dir)*dt*1.25;
+          if(dist<1.25){m.attack-=dt;if(m.attack<=0){damagePlayer(2);m.attack=1.25;mobNotice.textContent='O monstro atacou você!';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',900);}}
+        }else if(m.kind==='dragon'&&!m.tamed&&dist<8){
+          m.dir=Math.atan2(dx,dz);
+          m.group.position.x+=Math.sin(m.dir)*dt*.75;
+          m.group.position.z+=Math.cos(m.dir)*dt*.75;
+          if(dist<2.1){m.attack-=dt;if(m.attack<=0){damagePlayer(3);m.attack=2;mobNotice.textContent='O dragão selvagem atacou!';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',1000);}}
+        }else if((m.kind==='dragon'&&m.tamed)||m.kind==='robot'){
+          if(dist>2.5){m.dir=Math.atan2(dx,dz);m.group.position.x+=Math.sin(m.dir)*dt*(m.kind==='dragon'?2.8:2.1);m.group.position.z+=Math.cos(m.dir)*dt*(m.kind==='dragon'?2.8:2.1);}
+        }else if(m.kind!=='zombie'){
+          m.group.position.x+=Math.sin(m.dir)*dt*.35;
+          m.group.position.z+=Math.cos(m.dir)*dt*.35;
+        }
+        // Mantém os pés apoiados no topo do bloco e impede mobs de sair da área gerada.
+        m.group.position.x=Math.max(-30,Math.min(30,m.group.position.x));
+        m.group.position.z=Math.max(-30,Math.min(30,m.group.position.z));
+        const mx=Math.floor(m.group.position.x), mz=Math.floor(m.group.position.z);
+        const floorY=groundY(mx,mz);
+        m.group.position.y=floorY;
+        m.group.rotation.y=m.dir;
+        // Anima apenas as pernas: o corpo não sobe e desce, evitando aparência de voo.
+        const moving=(m.kind==='zombie'&&dist<10)||(m.kind==='dragon'&&((!m.tamed&&dist<8)||(m.tamed&&dist>2.5)))||(m.kind==='robot'&&dist>2.5)||(!['zombie','dragon','robot'].includes(m.kind));
+        if(moving){m.walkPhase+=dt*7;for(let li=0;li<m.legs.length;li++)m.legs[li].rotation.x=Math.sin(m.walkPhase+(li%2)*Math.PI)*.42;}
+        else for(const leg of m.legs)leg.rotation.x*=.75;
+      }
+      if(currentMode==='survival'){
+        hungerClock+=dt;
+        if(hungerClock>24){hungerClock=0;hunger=Math.max(0,hunger-1);if(hunger===0)damagePlayer(1);else if(hunger>=18&&health<20)health=Math.min(20,health+1);updateStats();}
+      }
+    }
+    function breedNearbyAnimals(){
+      if(currentMode==='survival'&&(inventory.food||0)<2){hint.textContent='Você precisa de 2 comidas para alimentar os animais.';return;}
+      const candidates=mobs.filter(m=>['sheep','pig'].includes(m.kind)&&Math.hypot(m.group.position.x-player.pos.x,m.group.position.z-player.pos.z)<5);
+      let pair=null;
+      for(let i=0;i<candidates.length&&!pair;i++)for(let j=i+1;j<candidates.length;j++)if(candidates[i].kind===candidates[j].kind&&!candidates[i].baby&&!candidates[j].baby){pair=[candidates[i],candidates[j]];break;}
+      if(!pair){hint.textContent='Aproxime dois animais adultos da mesma espécie.';return;}
+      if(currentMode==='survival')inventory.food-=2;
+      const x=(pair[0].group.position.x+pair[1].group.position.x)/2+1;
+      const z=(pair[0].group.position.z+pair[1].group.position.z)/2+1;
+      const baby=spawnMob(pair[0].kind,x,z,groundY(Math.floor(x),Math.floor(z)));
+      const child=mobs[mobs.length-1];child.baby=true;child.age=0;child.group.scale.set(.48,.48,.48);
+      hint.textContent='🐾 Nasceu um filhote! Ele vai crescer com o tempo.';updateInventoryUI();achievement('animal-baby','Primeiro filhote');
+    }
+    function tameNearbyDragon(){const d=mobs.find(m=>m.kind==='dragon'&&!m.tamed&&Math.hypot(m.group.position.x-player.pos.x,m.group.position.z-player.pos.z)<4);if(!d){hint.textContent='Chegue a até 4 blocos de um dragão selvagem.';return;}if(currentMode==='survival'&&(inventory.food||0)<3){hint.textContent='Você precisa de 3 comidas para domar o dragão.';return;}if(currentMode==='survival')inventory.food-=3;d.tamed=true;d.hp=30;hint.textContent='🐉 Dragão domesticado! Ele vai acompanhar você.';achievement('dragon-friend','Amigo dos dragões');updateInventoryUI();}
+    let meteorClock=0, meteorActive=false;const meteors=[];
+    function startMeteorShower(){if(meteorActive){hint.textContent='A chuva de meteoros já está acontecendo.';return;}meteorActive=true;meteorClock=0;hint.textContent='☄️ Chuva de meteoros! Procure abrigo.';for(let i=0;i<12;i++){const mesh=new THREE.Mesh(new THREE.SphereGeometry(.22+Math.random()*.18,8,6),new THREE.MeshStandardMaterial({color:0xff8a32,emissive:0xc43b0a,emissiveIntensity:1.5}));mesh.position.set(player.pos.x+(Math.random()-.5)*28,18+Math.random()*12,player.pos.z+(Math.random()-.5)*28);scene.add(mesh);meteors.push({mesh,vy:-(7+Math.random()*5)});}}
+    function updateMeteors(dt){if(!meteorActive)return;for(let i=meteors.length-1;i>=0;i--){const m=meteors[i];m.mesh.position.y+=m.vy*dt;if(m.mesh.position.y<0){if(Math.hypot(m.mesh.position.x-player.pos.x,m.mesh.position.z-player.pos.z)<1.8)damagePlayer(4);scene.remove(m.mesh);meteors.splice(i,1);}}if(!meteors.length){meteorActive=false;hint.textContent='A chuva de meteoros terminou.';}}
+    function buildCastle(){const x=Math.floor(player.pos.x)+3,z=Math.floor(player.pos.z)+3,y=groundY(x,z);for(let dx=0;dx<7;dx++)for(let dz=0;dz<7;dz++){addBlock(x+dx,y,z+dz,'brick');for(let h=1;h<=3;h++){if(dx===0||dx===6||dz===0||dz===6){if(!(dx===3&&h===1))addBlock(x+dx,y+h,z+dz,'brick');}}}for(const [dx,dz] of [[0,0],[6,0],[0,6],[6,6]])for(let h=4;h<=6;h++)addBlock(x+dx,y+h,z+dz,'brick');hint.textContent='🏰 Castelo construído!';achievement('castle','Construtor de castelos');saveWorld(false);}
+    function openPortal(){const x=Math.floor(player.pos.x)+2,z=Math.floor(player.pos.z);const y=groundY(x,z);for(let h=0;h<4;h++)for(let w=0;w<3;w++)if(h===0||h===3||w===0||w===2){const m=new THREE.Mesh(new THREE.BoxGeometry(.18,1,.18),new THREE.MeshStandardMaterial({color:0x9b59ff,emissive:0x5720aa,emissiveIntensity:1.2}));m.position.set(x+w+.5,y+h+.5,z+.5);scene.add(m);}hint.textContent='🌀 Portal decorativo criado!';}
+    function hitCreature(){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const meshes=[];for(const m of mobs)m.group.traverse(o=>{if(o.isMesh)meshes.push(o)});const hits=raycaster.intersectObjects(meshes,false);if(!hits.length||hits[0].distance>RAY_DIST)return false;const root=hits[0].object.userData.mobRoot;const m=mobs.find(x=>x.group===root);if(!m)return false;m.hp-=currentMode==='creative'?99:1;if(m.hp<=0){scene.remove(m.group);mobs.splice(mobs.indexOf(m),1);if(m.kind==='sheep'||m.kind==='pig')addItem('dirt',1);mobNotice.textContent=m.kind==='zombie'?'Monstro derrotado!':'Animal derrotado.';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',1200);}else{mobNotice.textContent='Acertou! Continue atacando.';mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',800);}return true;}
+
+    // Terreno com biomas, praias e pequenas cavernas.
+    function generateWorld(){
+      const half=Math.floor(WORLD_SIZE/2);
+      const heightAt=(x,z)=>Math.floor(6+2*Math.sin(x/12*2)+2*Math.cos(z/12*2)+2*Math.sin(((x+z)/12)*1.5));
+      const biomeAt=(x,z)=>{const v=Math.sin(x*.075)+Math.cos(z*.065)+Math.sin((x-z)*.035);return v>1.25?'snow':v<-.85?'desert':'forest';};
+      for(let x=-half;x<half;x++) for(let z=-half;z<half;z++){
+        const h=heightAt(x,z), biome=biomeAt(x,z);
+        for(let y=0;y<h;y++){
+          // Bolsões simples de caverna subterrânea; preserva uma camada de superfície.
+          const cave=y>1&&y<h-3&&Math.sin(x*.71+y*1.13+z*.63)*Math.cos(z*.57-y*.82+x*.29)>.88;
+          if(cave) continue;
+          if(y===h-1) addBlock(x,y,z,biome==='desert'?'sand':biome==='snow'?'snow':'grass');
+          else if(y>h-4) addBlock(x,y,z,biome==='desert'?'sand':'dirt');
+          else addBlock(x,y,z,'stone');
+        }
+      }
+      // Árvores apenas nas regiões de floresta.
+      for(let x=-30;x<30;x+=7) for(let z=-30;z<30;z+=8){
+        if(Math.abs(x)<6&&Math.abs(z)<6 || biomeAt(x,z)!=='forest' || Math.random()<.35) continue;
+        const h=heightAt(x,z), trunk=3+Math.floor(Math.random()*2);
+        for(let y=0;y<trunk;y++) addBlock(x,h+y,z,'wood');
+        for(let dx=-2;dx<=2;dx++) for(let dz=-2;dz<=2;dz++) for(let dy=trunk-1;dy<=trunk+1;dy++)
+          if(Math.abs(dx)+Math.abs(dz)+(dy===trunk+1?1:0)<=4 && !(dx===0&&dz===0&&dy<trunk)) addBlock(x+dx,h+dy,z+dz,'leaves');
+      }
+    }
+
+    // Sistemas adicionais da atualização Vida Real (protótipos jogáveis locais).
+    const featurePanel=document.getElementById('featurePanel');
+    function showFeature(title,html){document.getElementById('featureTitle').textContent=title;document.getElementById('featureBody').innerHTML=html;featurePanel.hidden=false;if(document.pointerLockElement)document.exitPointerLock();}
+    document.getElementById('featureClose').onclick=()=>featurePanel.hidden=true;
+
+    // Biblioteca de 6.000 conceitos: catálogo/planejamento, não funcionalidades já implementadas.
+    const ideaCategories = [
+      'Biomas novos','Florestas','Montanhas e cavernas','Oceanos e praias','Ilhas e arquipélagos','Animais terrestres','Animais aquáticos','Animais voadores','Dinossauros','Criaturas mágicas',
+      'Monstros','Chefões','Armas','Armaduras','Ferramentas','Encantamentos','Magias','Poções','Construções medievais','Construções modernas',
+      'Casas especiais','Cidades','Vilas','Decorações','Móveis','Agricultura','Pecuária','Alimentação','Receitas culinárias','Mineração',
+      'Novos minérios','Máquinas','Tecnologia','Eletricidade','Transportes terrestres','Transportes aquáticos','Transportes aéreos','Espaço e planetas','Dimensões','Viagens no tempo',
+      'Profissões','Moradores inteligentes','Comércio','Economia','Missões','Aventuras','Dungeons','Tesouros','Minijogos','Esportes',
+      'Multiplayer','Servidores','Personalização','Animações','Sons e músicas','Clima e estações','Sobrevivência','Sistemas de jogo','Eventos especiais','Ideias lendárias'
+    ];
+    const ideaForms = ['de cristal','luminoso','subterrâneo','flutuante','ancestral','mecânico','encantado','gigante','esquecido','elemental'];
+    const ideaThemes = ['azul','dourado','de gelo','de fogo','das sombras','celestial','do oceano','da floresta','das estrelas','de obsidiana'];
+    const originalIdeaCatalog = ideaCategories.flatMap((category, ci) => ideaForms.flatMap((form, fi) => ideaThemes.map((theme, ti) => ({
+      id: ci*100 + fi*10 + ti + 1, category, title: `${category}: ${form} ${theme}`
+    }))));
+
+    // Expansão adicional: 30 categorias x 10 conceitos-base x 10 variações = 3.000 ideias.
+    const expansionSeeds = [
+      ['Biomas alienígenas',['Floresta extraterrestre','Deserto de meteoritos','Oceano verde','Vale de gravidade baixa','Pântano de esporos','Montanha magnética','Planície de cristais','Cânion de névoa','Ilha suspensa','Caverna de plasma']],
+      ['Criaturas lendárias',['Lobo celestial','Urso de magma','Tigre fantasma','Serpente ancestral','Grifo das nuvens','Cervo espectral','Tartaruga-oráculo','Fênix arco-íris','Golem guardião','Leviatã antigo']],
+      ['Dragões especiais',['Dragão de magma','Dragão de tempestade','Dragão de cristal negro','Dragão dourado','Dragão das estrelas','Dragão das marés','Dragão de musgo','Dragão do eclipse','Dragão de areia','Dragão mecânico']],
+      ['Chefões secretos',['Rei das profundezas','Colosso de obsidiana','Rainha das raízes','Titã das tempestades','Guardião do relógio','Devorador de mundos','Sentinela do gelo','Faraó esquecido','Arquiteto das sombras','Dragão adormecido']],
+      ['Armas futuristas',['Lâmina de energia','Arco de fótons','Martelo gravitacional','Lança magnética','Canhão de gelo','Bumerangue tecnológico','Espada de plasma fictício','Besta automática','Escudo-bumerangue','Manopla sísmica']],
+      ['Armaduras especiais',['Armadura de escamas','Traje de explorador','Armadura abissal','Traje antitempestade','Armadura de raízes','Traje de baixa gravidade','Armadura de cristal','Traje de mergulho profundo','Armadura de guardião','Manto de camuflagem']],
+      ['Blocos raros',['Bloco de âmbar','Bloco de coral lunar','Bloco de basalto azul','Bloco de madeira petrificada','Bloco de sal-gema','Bloco de musgo brilhante','Bloco de vidro vulcânico','Bloco de concha','Bloco de meteorito','Bloco de pedra cantadora']],
+      ['Minérios secretos',[' minério de cobalto','minério de paládio','minério de irídio','minério de âmbar','minério de topázio','minério de granada','minério de opala','minério de tungstênio','minério de safira negra','minério de meteorito']],
+      ['Máquinas avançadas',['Triturador de pedra','Prensa de metal','Forno de alta pressão','Classificador de itens','Elevador de carga','Bomba de água','Gerador eólico','Coletor de chuva','Mesa de montagem','Reciclador de blocos']],
+      ['Robôs e androides',['Robô minerador','Robô jardineiro','Androide comerciante','Robô construtor','Drone mensageiro','Robô cuidador de animais','Sentinela da vila','Robô pescador','Autômato bibliotecário','Robô explorador']],
+      ['Veículos especiais',['Carrinho todo-terreno','Moto de trilha','Trator compacto',' veículo anfíbio','Skate de madeira','Carro elétrico','Trem de montanha','Balão dirigível','Planador dobrável','Trenó de gelo']],
+      ['Aviões e helicópteros',['Avião de carga','Avião agrícola','Hidroavião','Helicóptero de resgate','Dirigível de exploração','Planador térmico','Aeronave de dois andares','Avião de corrida','Balão de observação','Nave atmosférica']],
+      ['Navios e submarinos',['Barco pesqueiro','Navio mercante',' veleiro rápido','Submarino de pesquisa','Navio quebra-gelo','Balsa de madeira','Catamarã','Barco a vapor','Navio-hospital','Submersível de cavernas']],
+      ['Casas futuristas',['Casa modular','Casa autolimpante','Casa sobre pilares','Casa cápsula','Casa subaquática','Casa suspensa','Casa de vidro inteligente','Casa com jardim vertical','Casa móvel','Casa com teto retrátil']],
+      ['Castelos gigantes',['Castelo das sete torres','Fortaleza do deserto','Castelo sobre cachoeira','Castelo subterrâneo','Castelo de gelo','Castelo vulcânico','Fortaleza costeira','Castelo das nuvens','Cidadela de cristal','Castelo abandonado']],
+      ['Cidades subterrâneas',['Cidade das cavernas','Metrópole de cogumelos','Vila dos mineiros','Cidade junto ao lago','Distrito de cristais','Mercado subterrâneo','Estação ferroviária profunda','Biblioteca escavada','Jardins subterrâneos','Capital dos anões']],
+      ['Civilizações antigas',['Povo das dunas','Reino dos navegadores','Clãs das montanhas','Império das raízes','Cultura dos cristais','Povo das cavernas','Civilização fluvial','Reino das ilhas','Ordem dos astrônomos','Cidade dos escultores']],
+      ['Reinos mágicos',['Reino das marés','Reino das folhas','Reino do crepúsculo','Reino dos ventos','Reino dos espelhos','Reino das flores','Reino das estrelas','Reino das cinzas','Reino dos sonhos','Reino do trovão']],
+      ['Planetas exploráveis',['Planeta oceânico','Planeta desértico','Planeta congelado','Planeta de floresta','Planeta de ilhas','Planeta vulcânico','Planeta de baixa gravidade','Planeta de cristais','Planeta de cavernas','Planeta de tempestades']],
+      ['Estações espaciais',['Estação botânica','Estação de mineração','Estação de pesquisa','Estação de comércio','Estação-hospital','Estação de observação','Estação de reciclagem','Estação de treinamento','Estação agrícola','Estação de resgate']],
+      ['Portais secretos',['Portal das marés','Portal das raízes','Portal do eclipse','Portal do deserto','Portal das memórias','Portal das nuvens','Portal dos fósseis','Portal do vulcão','Portal dos espelhos','Portal do tempo']],
+      ['Masmorras especiais',['Masmorra inundada','Masmorra móvel','Masmorra de espelhos','Masmorra de raízes','Masmorra congelada','Masmorra vulcânica','Masmorra dos sinos','Masmorra dos relógios','Masmorra de cristais','Masmorra dos labirintos']],
+      ['Missões lendárias',['Reconstruir uma ponte antiga','Encontrar o mapa celeste','Libertar a vila isolada','Reativar o farol','Recuperar sementes raras','Investigar ruínas submersas','Ajudar uma caravana','Restaurar o observatório','Encontrar a fonte escondida','Unir dois reinos']],
+      ['Eventos mundiais',['Festival das lanternas','Migração de animais','Chuva de estrelas','Feira de inventores','Maré extraordinária','Semana da colheita','Aurora colorida','Corrida das montanhas','Mercado itinerante','Despertar do vulcão']],
+      ['Sistemas de sobrevivência',['Temperatura corporal fictícia','Abrigo contra tempestades','Purificação de água','Mochila com peso','Fadiga de exploração','Roupas por clima','Rastreamento de pegadas','Preparação para inverno','Acampamento avançado','Orientação por estrelas']],
+      ['Sistemas de construção',['Construção por plantas','Paredes em meia altura','Telhados inclinados','Escadas em espiral','Janelas coloridas','Pilares decorativos','Pontes suspensas','Andaimes reutilizáveis','Terrenos niveláveis','Cópia de construções']],
+      ['Sistemas de comércio',['Feira semanal','Leilão entre moradores','Contratos de entrega','Troca de sementes','Mercado de raridades','Caravanas comerciais','Lojas especializadas','Reputação de vendedor','Encomendas personalizadas','Tabela dinâmica de preços']],
+      ['Sistemas de multiplayer',['Visita a mundos de amigos','Construção cooperativa','Proteção de terrenos','Chat por proximidade','Equipes de exploração','Corrida entre jogadores','Baús compartilhados','Missões em grupo','Galeria de construções','Modo espectador']],
+      ['Personalização avançada',['Capa com emblema','Mochila decorativa','Animação de entrada','Efeito de passos','Pose de vitória','Emblema de explorador','Paleta de interface','Formato de mira','Trilha de partículas','Conjunto de ferramentas']],
+      ['Conteúdo secreto',['Sala atrás da cachoeira','Mapa dentro de garrafa','Estátua que muda à noite','Árvore com porta escondida','Baú sob o gelo','Passagem atrás da biblioteca','Ilha que surge na neblina','Sino que revela caminho','Pedra com inscrição','Observatório esquecido']]
+    ];
+    const expansionVariants = ['com aparência antiga','em versão cristalina','com mecanismo secreto','em tamanho colossal','com cores raras','em ruínas exploráveis','com desafio de tempo','com recompensa especial','em versão submersa','com interação dos moradores'];
+    const expansionCatalog = expansionSeeds.flatMap(([category,seeds], ci) => seeds.flatMap((seed, si) => expansionVariants.map((variant, vi) => ({
+      id: 6001 + ci*100 + si*10 + vi, category, title: `${seed} ${variant}`
+    }))));
+    // Expansão solicitada: mais 1.000 ideias (10 categorias x 10 conceitos x 10 variações).
+    const extraIdeaSeeds = [
+      ['Castelos inteligentes',['Castelo que cresce','Castelo automático','Castelo com elevadores','Castelo de passagens secretas','Castelo subterrâneo','Castelo flutuante','Castelo de cristal','Castelo de gelo','Castelo vulcânico','Castelo guardado por dragões']],
+      ['Monstros evolutivos',['Zumbi estrategista','Esqueleto arqueiro','Monstro invisível','Criatura camuflada','Guardião territorial','Guardião das cavernas','Gigante da floresta','Criatura da tempestade','Monstro da areia','Chefe mutável']],
+      ['Dragões domesticáveis',['Dragão de fogo','Dragão de gelo','Dragão elétrico','Dragão de água','Dragão de vento','Dragão de pedra','Dragão de cristal','Dragão dourado','Dragão das sombras','Dragão celestial']],
+      ['Desastres naturais',['Terremoto','Tempestade gigante','Enchente','Nevasca','Erupção vulcânica','Queda de meteoritos','Tornado','Deslizamento','Onda gigante','Tempestade de areia']],
+      ['Galáxias e universos',['Planeta de gelo','Planeta de lava','Planeta oceânico','Planeta de cristais','Planeta florestal','Planeta desértico','Planeta dos gigantes','Planeta dos robôs','Planeta dos dragões','Planeta secreto']],
+      ['Cidades futuristas',['Metrô subterrâneo','Prédios inteligentes','Casa automatizada','Rua de veículos voadores','Hospital de NPCs','Shopping de moradores','Aeroporto futurista','Estação espacial','Parque tecnológico','Cidade subaquática']],
+      ['Robôs ajudantes',['Robô minerador','Robô construtor','Robô agricultor','Robô cozinheiro','Robô guarda','Robô explorador','Robô pescador','Robô transportador','Robô cuidador','Robô companheiro']],
+      ['Laboratórios e experiências',['Laboratório de poções','Laboratório de robôs','Laboratório de cristais','Laboratório subterrâneo','Laboratório espacial','Laboratório de encantamentos','Laboratório de criaturas','Laboratório de máquinas','Laboratório de portais','Laboratório secreto']],
+      ['Exploração e descobertas',['Mapa antigo','Bússola mágica','Detector de tesouros','Ruínas escondidas','Navio naufragado','Cidade perdida','Templo secreto','Floresta desconhecida','Caverna gigante','Ilha misteriosa']],
+      ['Reinos e civilizações',['Reino dos dragões','Reino dos gigantes','Reino das fadas','Reino dos oceanos','Reino das sombras','Reino dos cristais','Reino das nuvens','Reino do gelo','Reino do fogo','Reino lendário']]
+    ];
+    const extraIdeaVariants = ['com missão própria','com habitantes amigáveis','com guardião especial','com tesouro escondido','com versão rara','com evento noturno','com desafio cooperativo','com estrutura explorável','com recompensa lendária','com evolução por etapas'];
+    const extraIdeaCatalog = extraIdeaSeeds.flatMap(([category,seeds], ci) => seeds.flatMap((seed, si) => extraIdeaVariants.map((variant, vi) => ({
+      id: 9001 + ci*100 + si*10 + vi, category, title: `${seed} ${variant}`
+    }))));
+    const ideaCatalog = [...originalIdeaCatalog, ...expansionCatalog, ...extraIdeaCatalog];
+    let ideaPage=0, ideaFilter='';
+    const escapeIdea = value => String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function renderIdeaCatalog(){
+      const filtered=ideaCatalog.filter(item=>!ideaFilter || (item.title+' '+item.category).toLowerCase().includes(ideaFilter.toLowerCase()));
+      const pageSize=30, pages=Math.max(1,Math.ceil(filtered.length/pageSize)); ideaPage=Math.min(ideaPage,pages-1);
+      const rows=filtered.slice(ideaPage*pageSize,(ideaPage+1)*pageSize);
+      document.getElementById('featureBody').innerHTML=`<p><b>${ideaCatalog.length.toLocaleString('pt-BR')} ideias</b> organizadas em 100 categorias. Este é um banco de ideias para futuras atualizações; os itens não significam que essas funções já estejam no jogo.</p>
+        <input id="ideaSearch" placeholder="Buscar ideia ou categoria..." value="${escapeIdea(ideaFilter)}" style="box-sizing:border-box;width:100%;padding:10px;margin:5px 0 10px">
+        <p>Mostrando ${filtered.length?ideaPage*pageSize+1:0}–${Math.min((ideaPage+1)*pageSize,filtered.length)} de ${filtered.length}</p>
+        <div style="max-height:42vh;overflow:auto">${rows.map(item=>`<div style="padding:7px;margin:4px 0;background:#304137;border:1px solid #657c63"><small>#${item.id} · ${escapeIdea(item.category)}</small><br>${escapeIdea(item.title)}</div>`).join('')||'<p>Nenhuma ideia encontrada.</p>'}</div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px"><button class="menu-btn secondary" id="ideaPrev" ${ideaPage===0?'disabled':''}>◀ ANTERIOR</button><b>${ideaPage+1}/${pages}</b><button class="menu-btn secondary" id="ideaNext" ${ideaPage>=pages-1?'disabled':''}>PRÓXIMA ▶</button></div>`;
+      document.getElementById('ideaSearch').addEventListener('input',e=>{ideaFilter=e.target.value;ideaPage=0;renderIdeaCatalog();const input=document.getElementById('ideaSearch');input.focus();input.setSelectionRange(input.value.length,input.value.length);});
+      document.getElementById('ideaPrev').onclick=()=>{ideaPage--;renderIdeaCatalog();};
+      document.getElementById('ideaNext').onclick=()=>{ideaPage++;renderIdeaCatalog();};
+    }
+    function openIdeaCatalog(){showFeature('📚 Biblioteca de 10.000 ideias','');ideaPage=0;ideaFilter='';renderIdeaCatalog();}
+    document.getElementById('ideasToggle').onclick=openIdeaCatalog;
+    const achievements=new Set();
+    function achievement(id,label){if(!achievements.has(id)){achievements.add(id);mobNotice.textContent='🏆 Conquista: '+label;mobNotice.style.display='block';setTimeout(()=>mobNotice.style.display='none',1800);}}
+    function groundY(x,z){for(let y=24;y>=0;y--)if(getBlock(x,y,z))return y+1;return 6;}
+    function buildFeatureProp(x,z,type){const y=groundY(x,z);if(type==='campfire'){const m=new THREE.Mesh(new THREE.BoxGeometry(.7,.35,.7),mats.campfire);m.position.set(x+.5,y+.18,z+.5);scene.add(m);return;}
+      if(type==='bed'){const m=new THREE.Mesh(new THREE.BoxGeometry(1.7,.35,.85),mats.bed);m.position.set(x+.5,y+.18,z+.5);scene.add(m);return;}
+      if(type==='farm'){for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.22,.7,.22),mats.crop);m.position.set(x+.25+i*.35,y+.35,z+.5);scene.add(m);}return;}
+      if(type==='village'){for(let dx=0;dx<3;dx++)for(let dz=0;dz<3;dz++)if(dx===0||dx===2||dz===0||dz===2)addBlock(x+dx,y+dz*0,z+dz,'brick');addBlock(x+1,y+2,z+1,'wood');}
+    }
+    function makeMap(){const rows=[];for(let z=-16;z<=16;z+=2){let row='';for(let x=-16;x<=16;x+=2){const b=getBlock(Math.floor(player.pos.x)+x,groundY(Math.floor(player.pos.x)+x,Math.floor(player.pos.z)+z)-1,Math.floor(player.pos.z)+z);row+=x===0&&z===0?'🧍':b?'🟩':'⬛';}rows.push(row);}return '<pre style="font:12px/1.15 monospace;overflow:auto">'+rows.join('\n')+'</pre><p>Centro: sua posição. Mapa local aproximado.</p>';}
+    // Conteúdo inspirado na atualização Wilderness Bound: acampamentos, camas de palha e almofadas.
+    function buildAbandonedCamp(){
+      const x=Math.floor(player.pos.x)+4,z=Math.floor(player.pos.z)+2,y=groundY(x,z);
+      // Base de palha e abrigo simples com postes e cobertura.
+      for(let dx=0;dx<3;dx++)for(let dz=0;dz<2;dz++)addBlock(x+dx,y,z+dz,'wood');
+      const bed=new THREE.Mesh(new THREE.BoxGeometry(1.55,.28,.82),mats.straw);bed.position.set(x+1.5,y+.25,z+.5);scene.add(bed);
+      for(let i=0;i<2;i++){const pillow=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.42),mats.cushion);pillow.position.set(x+.65+i*.75,y+.48,z+.5);scene.add(pillow);}
+      for(const [dx,dz] of [[0,0],[2,0],[0,1],[2,1]]){const post=new THREE.Mesh(new THREE.BoxGeometry(.13,1.8,.13),mats.wood);post.position.set(x+dx+.5,y+.9,z+dz+.5);scene.add(post);}
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(3.1,.16,2.2),mats.leaves);roof.position.set(x+1.5,y+1.85,z+.5);scene.add(roof);
+      buildFeatureProp(x+3,z+1,'campfire');
+      hint.textContent='🏕️ Acampamento abandonado montado: cama de palha, almofadas e fogueira.';achievement('trail-camp','Explorador preparado');saveWorld(false);
+    }
+    function plantPoplar(){
+      const x=Math.floor(player.pos.x)+3,z=Math.floor(player.pos.z)+1,y=groundY(x,z),trunk=5;
+      for(let i=0;i<trunk;i++)addBlock(x,y+i,z,'wood');
+      for(let dy=2;dy<=7;dy++){
+        const radius=dy<4?1:dy<6?1:0;
+        for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)if(Math.abs(dx)+Math.abs(dz)<=radius+1)addBlock(x+dx,y+dy,z+dz,'leaves');
+      }
+      hint.textContent='🌳 Álamo plantado! Uma árvore alta para as trilhas e florestas.';achievement('poplar','Guardião da floresta');saveWorld(false);
+    }
+    function useFeature(key){if(key==='n'){breedNearbyAnimals();return;}if(key==='g'){tameNearbyDragon();return;}if(key==='o'){startMeteorShower();return;}if(key==='c'){buildCastle();return;}if(key==='h'){openPortal();return;}if(key==='r'){cycleWeather();return;}if(key==='x'){buildAbandonedCamp();return;}if(key==='z'){plantPoplar();return;}if(key==='m'){showFeature('Mapa',makeMap());return;}if(key==='b'){showFeature('Mochila',Object.entries(inventory).map(([k,v])=>`<p>${k}: <b>${v}</b></p>`).join('')+'<p>Use E para fabricação. A mochila amplia a visualização do inventário.</p>');return;}if(key==='j'){showFeature('Conquistas',Array.from(achievements).map(a=>'<p>🏆 '+a+'</p>').join('')||'<p>Explore, plante e construa para desbloquear conquistas.</p>');return;}
+      if(key==='p'){const x=Math.floor(player.pos.x),z=Math.floor(player.pos.z),y=groundY(x,z);if(currentMode==='survival'&&inventory.seeds<1){inventory.seeds=(inventory.seeds||0);if(!inventory.seeds){hint.textContent='Você precisa de sementes: quebre folhas para conseguir.';return;}}if(currentMode==='survival')inventory.seeds--;addBlock(x,y,z,'crop');achievement('first-crop','Primeira plantação');hint.textContent='Semente plantada!';updateInventoryUI();return;}
+      if(key==='f'){const x=Math.floor(player.pos.x),z=Math.floor(player.pos.z);buildFeatureProp(x+2,z,'campfire');hint.textContent='Fogueira construída perto de você.';achievement('fire','Fogo aceso');return;}
+      if(key==='t'){hunger=Math.min(20,hunger+4);health=Math.min(20,health+2);hungerClock=0;updateStats();hint.textContent='Você descansou até amanhecer (simulação) e recuperou energia.';achievement('rest','Uma boa noite de sono');return;}
+      if(key==='v'){showFeature('Vila e comércio','<p>Bem-vindo à vila! Os aldeões trocam recursos.</p><p>Troca experimental: 3 madeiras por 1 pão.</p><button class="menu-btn" id="tradeBtn">FAZER TROCA</button>');setTimeout(()=>{const b=document.getElementById('tradeBtn');if(b)b.onclick=()=>{if(inventory.wood>=3){inventory.wood-=3;inventory.food=(inventory.food||0)+1;hunger=Math.min(20,hunger+4);updateStats();updateInventoryUI();achievement('trade','Primeira troca');hint.textContent='Troca realizada!';}else hint.textContent='Junte 3 madeiras para trocar.';};},0);return;}}
+    document.getElementById('mapToggle').onclick=()=>useFeature('m');document.getElementById('backpackToggle').onclick=()=>useFeature('b');document.getElementById('achievementsToggle').onclick=()=>useFeature('j');
+    window.addEventListener('keydown',e=>{if(!gameStarted||e.repeat)return;const k=e.key.toLowerCase();if(k==='i'){openIdeaCatalog();e.preventDefault();return;}if(['m','b','j','p','f','t','v','r','g','o','c','h','x','z','n'].includes(k)){useFeature(k);e.preventDefault();}});
+
+    // ---------------------------
+    // Player (primeira pessoa)
+    // ---------------------------
+    const player = {
+      pos: new THREE.Vector3(0, 8, 0),
+      vel: new THREE.Vector3(0, 0, 0),
+      yaw: 0,
+      pitch: 0,
+      onGround: false
+    };
+
+    // “corpo” invisível: a câmera fica na altura do olho
+    function updateCamera(){
+      camera.position.set(
+        player.pos.x,
+        player.pos.y + PLAYER_HEIGHT,
+        player.pos.z
+      );
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+    }
+
+    // Movimento
+    const keys = new Set();
+    window.addEventListener("keydown", (e) => {
+      if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
+      keys.add(e.key.toLowerCase());
+      if(e.key === " ") e.preventDefault();
+    });
+    window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+
+    // Mouse: Pointer Lock no PC, com fallback de arrastar se o navegador bloquear.
+    let mouseLocked = false;
+    let dragLook = false;
+    let lastPointerX = 0, lastPointerY = 0;
+    const startMenu = document.getElementById("startMenu");
+    const pauseLabel = document.getElementById("pauseLabel");
+    const hint = document.getElementById("hint");
+    let gameStarted = false;
+    const panels = ["platformPanel","homePanel","worldPanel","createPanel","settingsPanel"].map(id=>document.getElementById(id));
+    let selectedPlatform = "browser";
+    function showPanel(id){ panels.forEach(p=>p.hidden=p.id!==id); }
+    function choosePlatform(platform){
+      selectedPlatform=platform;
+      document.body.dataset.platform=platform;
+      const descriptions={mobile:"Celular selecionado · Abra o jogo no navegador do celular.",pc:"PC selecionado · WASD para andar e mouse para olhar.",browser:"Modo navegador selecionado · O jogo será aberto nesta página."};
+      const homeHint=document.querySelector('#homePanel p');
+      if(homeHint) homeHint.textContent=descriptions[platform];
+      showPanel("homePanel");
+    }
+    document.getElementById("chooseMobile").addEventListener("click",()=>choosePlatform("mobile"));
+    document.getElementById("choosePC").addEventListener("click",()=>choosePlatform("pc"));
+    document.getElementById("chooseBrowser").addEventListener("click",()=>choosePlatform("browser"));
+    document.getElementById("shareMiniCraft").addEventListener("click",async()=>{
+      const shareData={title:"MiniCraft",text:"Jogue MiniCraft no navegador!",url:window.location.href};
+      try{
+        if(navigator.share){await navigator.share(shareData);return;}
+        await navigator.clipboard.writeText(window.location.href);
+        hint.textContent="Link do MiniCraft copiado para compartilhar.";
+      }catch(error){
+        if(error.name==="AbortError")return;
+        hint.textContent="Não foi possível compartilhar. Copie o endereço do navegador.";
+      }
+    });
+    function getWorlds(){ try{return JSON.parse(localStorage.getItem("minicraft-worlds-v1")||"[]");}catch(e){return [];} }
+    function refreshWorldList(){
+      const list=document.getElementById("worldList"); list.innerHTML="";
+      const worlds=getWorlds();
+      if(!worlds.length){list.innerHTML='<p>Nenhum mundo salvo ainda. Crie seu primeiro mundo!</p>';return;}
+      worlds.forEach(w=>{const row=document.createElement("div");row.className="world-entry";const label=document.createElement("span");label.textContent=`${w.name} · ${w.mode==="creative"?"Criativo":"Sobrevivência"}`;const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="5px";const btn=document.createElement("button");btn.className="menu-btn";btn.textContent="JOGAR";btn.addEventListener("click",()=>startSavedWorld(w.id));const del=document.createElement("button");del.className="menu-btn secondary";del.textContent="EXCLUIR";del.addEventListener("click",()=>{if(!confirm(`Excluir o mundo "${w.name}"? Essa ação não pode ser desfeita.`))return;const remaining=getWorlds().filter(x=>x.id!==w.id);localStorage.setItem("minicraft-worlds-v1",JSON.stringify(remaining));refreshWorldList();});actions.append(btn,del);row.append(label,actions);list.appendChild(row);});
+    }
+    document.getElementById("openWorlds").addEventListener("click",()=>{refreshWorldList();showPanel("worldPanel");});
+    document.getElementById("openSettings").addEventListener("click",()=>showPanel("settingsPanel"));
+    document.getElementById("worldBack").addEventListener("click",()=>showPanel("homePanel"));
+    document.getElementById("newWorldButton").addEventListener("click",()=>showPanel("createPanel"));
+    document.getElementById("createBack").addEventListener("click",()=>showPanel("worldPanel"));
+    document.getElementById("settingsBack").addEventListener("click",()=>showPanel("homePanel"));
+    document.getElementById("mouseSensitivity").addEventListener("input",e=>{mouseSensitivity=Number(e.target.value);document.getElementById("sensValue").textContent=(mouseSensitivity*100).toFixed(2);});
+    document.getElementById("fovRange").addEventListener("input",e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();document.getElementById("fovValue").textContent=e.target.value;});
+    function startWorld(){gameStarted=true;startMenu.style.display="none";hint.textContent=`Modo ${currentMode==="creative"?"Criativo":"Sobrevivência"} · Tentando capturar o mouse...`;captureMouse();}
+    function clearWorld(){for(const m of blocks.values())scene.remove(m);blocks.clear();for(const d of fallingBlocks)scene.remove(d.mesh);fallingBlocks.length=0;for(const mob of mobs)scene.remove(mob.group);mobs.length=0;}
+    function createNewWorld(){
+      clearWorld(); currentWorldId="world-"+Date.now();
+      const name=(document.getElementById("worldName").value||"Meu mundo").trim().slice(0,24)||"Meu mundo";
+      currentMode=document.getElementById("gameMode").value;
+      Object.keys(inventory).forEach(k=>inventory[k]=0);selectedTool=null;updateInventoryUI();
+      const worlds=getWorlds();worlds.push({id:currentWorldId,name,mode:currentMode,blocks:[],inventory:{...inventory}});localStorage.setItem("minicraft-worlds-v1",JSON.stringify(worlds));
+      generateWorld();spawnCreatures();buildFeatureProp(7,7,'village');buildFeatureProp(-5,6,'farm');buildFeatureProp(4,-6,'bed');buildFeatureProp(-5,-5,'campfire');health=20;hunger=20;hungerClock=0;updateStats();player.pos.set(0,10,0);player.vel.set(0,0,0);player.yaw=0;player.pitch=0;startWorld();saveWorld();
+    }
+    function startSavedWorld(id){
+      const w=getWorlds().find(x=>x.id===id);if(!w)return;
+      clearWorld();currentWorldId=w.id;currentMode=w.mode||"survival";
+      Object.keys(inventory).forEach(k=>inventory[k]=Number(w.inventory?.[k]||0));updateInventoryUI();
+      if(w.blocks?.length){for(const [k,t] of w.blocks){const [x,y,z]=k.split(",").map(Number);addBlock(x,y,z,t);}}else generateWorld();
+      spawnCreatures();health=Math.max(1,Math.min(20,Number(w.health??20)));hunger=Math.max(0,Math.min(20,Number(w.hunger??20)));hungerClock=0;updateStats();
+      const saved=w.player||{x:0,y:10,z:0,yaw:0,pitch:0};player.pos.set(Number(saved.x)||0,Number(saved.y)||10,Number(saved.z)||0);player.yaw=Number(saved.yaw)||0;player.pitch=Number(saved.pitch)||0;player.vel.set(0,0,0);startWorld();
+    }
+    document.getElementById("createWorldConfirm").addEventListener("click",createNewWorld);
+
+    function captureMouse(){
+      if(!gameStarted) return;
+      if(document.pointerLockElement === renderer.domElement) return;
+      try {
+        const result = renderer.domElement.requestPointerLock();
+        if(result && typeof result.catch === "function") result.catch(enableDragFallback);
+      } catch(err) { enableDragFallback(); }
+    }
+    function enableDragFallback(){
+      if(!gameStarted || mouseLocked) return;
+      hint.textContent = "Mouse livre: segure o botão esquerdo e arraste para olhar. Clique no jogo para tentar capturar o mouse.";
+    }
+    function startGame(){
+      gameStarted = true;
+      startMenu.style.display = "none";
+      hint.textContent = "Tentando capturar o mouse... Se não funcionar, segure e arraste o botão esquerdo.";
+      captureMouse();
+    }
+
+
+    renderer.domElement.addEventListener("click", () => {
+      if(gameStarted && !mouseLocked) captureMouse();
+    });
+
+    document.addEventListener("pointerlockchange", () => {
+      mouseLocked = document.pointerLockElement === renderer.domElement;
+      document.body.classList.toggle("pointer-locked", mouseLocked);
+      if(mouseLocked){
+        dragLook = false;
+        pauseLabel.style.display = "none";
+        const pauseMenu=document.getElementById("pauseMenu");
+        if(pauseMenu) pauseMenu.style.display="none";
+        hint.textContent = "WASD: andar · Mouse: olhar · N: alimentar animais · Espaço: pular · ESC: pausar";
+      } else if(gameStarted){
+        pauseLabel.style.display = "none";
+        const pauseMenu=document.getElementById("pauseMenu");
+        if(pauseMenu) pauseMenu.style.display="flex";
+        enableDragFallback();
+      }
+    });
+    document.addEventListener("pointerlockerror", enableDragFallback);
+
+    function turnCamera(dx, dy){
+      if(!gameStarted) return;
+      player.yaw -= dx * mouseSensitivity;
+      player.pitch -= dy * mouseSensitivity;
+      player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch));
+    }
+    document.addEventListener("mousemove", e => {
+      if(!gameStarted) return;
+      if(mouseLocked) turnCamera(e.movementX || 0, e.movementY || 0);
+      else if(dragLook){
+        const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX; lastPointerY = e.clientY;
+        turnCamera(dx, dy);
+      }
+    });
+    renderer.domElement.addEventListener("mousedown", e => {
+      if(!gameStarted || mouseLocked || e.button !== 0) return;
+      dragLook = true;
+      lastPointerX = e.clientX; lastPointerY = e.clientY;
+      renderer.domElement.classList.add("drag-looking");
+    });
+    window.addEventListener("mouseup", () => {
+      dragLook = false;
+      renderer.domElement.classList.remove("drag-looking");
+    });
+
+    // Física simples
+    function stepPhysics(dt){
+      // direção de movimento no plano XZ
+      let forward = 0, right = 0;
+      if(keys.has("w")) forward += 1;
+      if(keys.has("s")) forward -= 1;
+      if(keys.has("a")) right -= 1;
+      if(keys.has("d")) right += 1;
+
+      const dir = new THREE.Vector3();
+      dir.x = right;
+      dir.z = forward;
+      if(dir.lengthSq() > 0) dir.normalize();
+
+      // Rotacionar direção pelo yaw
+      const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+      const moveX = dir.x * cos - dir.z * sin;
+      const moveZ = dir.x * sin + dir.z * cos;
+
+      // aceleração (bem simples)
+      player.vel.x = moveX * MOVE_SPEED;
+      player.vel.z = moveZ * MOVE_SPEED;
+
+      // Sobrevivência usa gravidade e pulo; no criativo o jogador pode voar.
+      if(currentMode === "creative"){
+        player.vel.y = (keys.has(" ") ? MOVE_SPEED : 0) + (keys.has("shift") ? -MOVE_SPEED : 0);
+        player.onGround = false;
+      } else {
+        player.vel.y -= GRAVITY * dt;
+        if(keys.has(" ") && player.onGround){player.vel.y = JUMP_VELOCITY;player.onGround = false;}
+      }
+
+      // Integrar movimento e guardar a altura anterior para detectar pousos.
+      const previousY = player.pos.y;
+      player.pos.addScaledVector(player.vel, dt);
+
+      // Se cair abaixo do mundo, respawn.
+      if(player.pos.y < -10){
+        player.pos.set(0, 12, 0);
+        player.vel.set(0,0,0);
+      }
+
+      // Colisão vertical: detecta a passagem dos pés pelo topo dos blocos.
+      player.onGround = false;
+      if(player.vel.y <= 0){
+        const px = player.pos.x, pz = player.pos.z;
+        const minX = Math.floor(px - PLAYER_RADIUS);
+        const maxX = Math.floor(px + PLAYER_RADIUS);
+        const minZ = Math.floor(pz - PLAYER_RADIUS);
+        const maxZ = Math.floor(pz + PLAYER_RADIUS);
+        let landingY = -Infinity;
+
+        for(let x = minX; x <= maxX; x++){
+          for(let z = minZ; z <= maxZ; z++){
+            const firstY = Math.floor(player.pos.y) - 1;
+            const lastY = Math.floor(previousY);
+            for(let by = firstY; by <= lastY; by++){
+              if(getBlock(x, by, z)){
+                const top = by + BLOCK;
+                if(previousY >= top - 0.001 && player.pos.y <= top && top > landingY){
+                  landingY = top;
+                }
+              }
+            }
+          }
+        }
+
+        if(landingY > -Infinity){
+          player.pos.y = landingY;
+          player.vel.y = 0;
+          player.onGround = true;
+        }
+      }
+    }
+
+    // ---------------------------
+    // Raycast para quebrar/colocar
+    // ---------------------------
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function screenToRay(){
+      raycaster.setFromCamera(new THREE.Vector2(0,0), camera); // centro da tela
+      return raycaster;
+    }
+
+    function faceNormalFromStep(prev, next){
+      // prev e next são posições inteiras no grid
+      const d = new THREE.Vector3(next.x-prev.x, next.y-prev.y, next.z-prev.z);
+      return d;
+    }
+
+    // AABB de bloco alinhado à grid (para pegar o “alvo”)
+    function intersectBlockGrid(){
+      // vamos raycast normal contra meshes existentes (demo: pode ser pesado, mas ok)
+      // Melhor: raymarch/dda. Aqui fazemos via meshes para simplificar.
+      raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+
+      // Intersecta com todos os meshes (demo)
+      const meshes = Array.from(blocks.values());
+      const hits = raycaster.intersectObjects(meshes, false);
+      if(hits.length === 0 || hits[0].distance > RAY_DIST) return null;
+
+      const hit = hits[0];
+      // A posição do mesh é o centro do bloco.
+      const x = Math.round(hit.object.position.x - BLOCK/2);
+      const y = Math.round(hit.object.position.y - BLOCK/2);
+      const z = Math.round(hit.object.position.z - BLOCK/2);
+
+      // Converter a normal da face para coordenadas do mundo.
+      let normal = null;
+      if(hit.face?.normal){
+        normal = hit.face.normal.clone()
+          .applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld))
+          .round();
+      }
+
+      return { x, y, z, mesh: hit.object, point: hit.point, normal };
+    }
+
+    // Colocar bloco diretamente na célula vizinha à face atingida.
+    function placeAdjacent(target){
+      if(!target.normal) return null;
+
+      const bx = target.x + Math.round(target.normal.x);
+      const by = target.y + Math.round(target.normal.y);
+      const bz = target.z + Math.round(target.normal.z);
+
+      const half = Math.floor(WORLD_SIZE/2);
+      if(bx < -half || bx >= half || bz < -half || bz >= half || by < 0 || by >= 64) return null;
+      if(getBlock(bx, by, bz)) return null;
+
+      const overlapsPlayer =
+        Math.abs((bx + 0.5) - player.pos.x) < 0.5 + PLAYER_RADIUS &&
+        Math.abs((bz + 0.5) - player.pos.z) < 0.5 + PLAYER_RADIUS &&
+        by < player.pos.y + PLAYER_HEIGHT && by + 1 > player.pos.y;
+      if(overlapsPlayer) return null;
+
+      return { x: bx, y: by, z: bz };
+    }
+
+    window.addEventListener("contextmenu", (e)=> e.preventDefault());
+
+    window.addEventListener("mousedown", (e)=>{
+      if(!gameStarted) return;
+
+      if(e.button === 0 && mouseLocked){ // atacar criaturas ou quebrar blocos
+        if(hitCreature()) return;
+        const target = intersectBlockGrid();
+        if(!target) return;
+        const hitType=Object.keys(mats).find(t=>mats[t]===target.mesh.material)||'dirt';
+        if(currentMode==='survival' && hitType==='stone' && !inventory.pickaxe) hint.textContent='A pedra quebrou, mas sem picareta não soltou material! Fabrique uma picareta com E.';
+        removeBlock(target.x, target.y, target.z);
+      }
+      if(e.button === 2 && (mouseLocked || !dragLook)){ // colocar
+        const target = intersectBlockGrid();
+        if(!target) return;
+
+        const pos = placeAdjacent(target);
+        if(!pos) return;
+
+        if(currentMode==='survival' && inventory[selectedBlock]<=0){hint.textContent='Você não tem esse bloco. Quebre blocos para coletar materiais.';return;}
+        if(currentMode==='survival')inventory[selectedBlock]--;
+        addBlock(pos.x, pos.y, pos.z, selectedBlock);updateInventoryUI();saveWorld();
+      }
+    });
+
+    function saveWorld(showMessage=true){
+      const data=[...blocks.entries()].map(([k,m])=>[k,Object.keys(mats).find(t=>mats[t]===m.material)||"dirt"]);
+      if(currentWorldId){const worlds=getWorlds();const w=worlds.find(x=>x.id===currentWorldId);if(w){w.blocks=data;w.mode=currentMode;w.inventory={...inventory};w.health=health;w.hunger=hunger;w.player={x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch};localStorage.setItem("minicraft-worlds-v1",JSON.stringify(worlds));}}
+      localStorage.setItem("minicraft-world-v1",JSON.stringify(data));if(showMessage)hint.textContent="Mundo salvo neste navegador!";
+    }
+    function loadWorld(){
+      const raw=localStorage.getItem("minicraft-world-v1");if(!raw){hint.textContent="Ainda não há mundo salvo.";return;}
+      clearWorld();try{for(const [k,t] of JSON.parse(raw)){const [x,y,z]=k.split(",").map(Number);addBlock(x,y,z,t);}}catch(e){hint.textContent="Erro ao carregar o mundo.";}
+    }
+    window.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="k")saveWorld();if(e.key.toLowerCase()==="l")loadWorld();});
+    window.addEventListener("pagehide",()=>{if(gameStarted&&currentWorldId)saveWorld(false);});
+    let autosaveClock=0;
+    // ---------------------------
+    // Loop
+    // ---------------------------
+    let last = performance.now();
+    function animate(){
+      const now = performance.now();
+      const dt = Math.min(0.033, (now-last)/1000);
+      last = now;
+
+      if(gameStarted){stepPhysics(dt);autosaveClock+=dt;if(autosaveClock>=20){autosaveClock=0;saveWorld(false);}}
+      updateCreatures(dt);
+      updateMeteors(dt);
+      updateCrops(dt);
+      updateWorldEnvironment(dt);
+      updateFallingBlocks(dt);
+      updateCamera();
+
+      const hand = document.getElementById("hand");
+      const walking = keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d");
+      hand.style.transform = walking
+        ? `rotate(${Math.sin(now * 0.012) * 5 - 12}deg) translateY(${Math.abs(Math.sin(now * 0.012)) * 5}px)`
+        : "rotate(-12deg)";
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    // ---------------------------
+    // Init
+    // ---------------------------
+    generateWorld();
+    updateInventoryUI();
+    // Ajustar spawn perto do terreno
+    player.pos.set(0, 10, 0);
+    player.onGround = false;
+    updateCamera();
+    animate();
+
+    window.addEventListener("resize", ()=>{
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+
+<script>
+(()=>{
+ const pause=document.getElementById('pauseMenu'); if(!pause)return;
+ let paused=false, houseLightsOn=false, houseLamp=null, houseBulb=null;
+ function setPause(on){
+   paused=on; pause.style.display=on?'flex':'none';
+   const label=document.getElementById('pauseLabel'); if(label)label.style.display='none';
+   if(on){try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}}
+   else {const canvas=document.querySelector('canvas');if(canvas&&canvas.requestPointerLock){try{canvas.requestPointerLock()}catch(e){}}}
+ }
+ function ensureHouseLamp(){
+   if(houseLamp)return;
+   if(typeof THREE==='undefined'||typeof scene==='undefined')return;
+   const x=Math.floor(player.pos.x)+2, z=Math.floor(player.pos.z)+2;
+   const y=(typeof groundY==='function'?groundY(x,z):2);
+   const post=new THREE.Mesh(new THREE.BoxGeometry(.18,2,.18),new THREE.MeshStandardMaterial({color:0x654321}));post.position.set(x,y+1,z);scene.add(post);
+   const bulb=new THREE.Mesh(new THREE.BoxGeometry(.48,.42,.48),new THREE.MeshStandardMaterial({color:0xffd76a,emissive:0x000000}));bulb.position.set(x,y+2.15,z);scene.add(bulb);
+   const light=new THREE.PointLight(0xffd477,0,9);light.position.set(x,y+2.2,z);scene.add(light);
+   houseLamp={post,light};houseBulb=bulb;
+ }
+ function toggleHouseLights(){
+   ensureHouseLamp(); houseLightsOn=!houseLightsOn;
+   if(houseLamp){houseLamp.light.intensity=houseLightsOn?2.2:0;houseBulb.material.emissive.setHex(houseLightsOn?0xffb52e:0x000000);}
+   document.getElementById('houseLightStatus').textContent='Luzes da casa: '+(houseLightsOn?'ligadas':'desligadas');
+   document.getElementById('houseLightToggle').textContent=houseLightsOn?'⚡ DESLIGAR LUZES DA CASA':'⚡ LIGAR LUZES DA CASA';
+ }
+ document.getElementById('resumeGame').addEventListener('click',()=>setPause(false));
+ document.getElementById('pauseSave').addEventListener('click',()=>{if(typeof saveWorld==='function')saveWorld();});
+ document.getElementById('houseLightToggle').addEventListener('click',toggleHouseLights);
+ document.getElementById('pauseToWorlds').addEventListener('click',()=>{
+   if(typeof saveWorld==='function')saveWorld(false);
+   pause.style.display='none';paused=false;
+   const start=document.getElementById('startMenu');if(start)start.style.display='flex';
+   const panels=['homePanel','worldPanel','createPanel','settingsPanel'];panels.forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=id!=='worldPanel'});
+   if(typeof refreshWorldList==='function')refreshWorldList();
+   if(document.pointerLockElement)document.exitPointerLock();
+ });
+ document.addEventListener('keydown',e=>{
+   if(e.key==='Escape' && typeof gameStarted!=='undefined' && gameStarted){e.preventDefault();setPause(!paused);}
+   if((e.key==='u'||e.key==='U') && typeof gameStarted!=='undefined' && gameStarted && !paused)toggleHouseLights();
+ });
+ document.addEventListener('pointerlockchange',()=>{
+   if(document.pointerLockElement){if(paused)setPause(false);}
+   else if(typeof gameStarted!=='undefined'&&gameStarted&&!paused){pause.style.display='flex';paused=true;}
+ });
+})();
+</script>
+</body>
+</html>
